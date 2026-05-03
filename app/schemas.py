@@ -31,11 +31,12 @@ class ScoreResponse(BaseModel):
     
     class Config:
         from_attributes = True
+        protected_namespaces = ()
 
 
 class TaskResultResponse(BaseModel):
     id: str
-    model_name: str
+    model_name: str = Field(..., validation_alias="model_name")
     generated_output: str
     latency_ms: Optional[float] = None
     created_at: datetime
@@ -43,6 +44,7 @@ class TaskResultResponse(BaseModel):
     
     class Config:
         from_attributes = True
+        protected_namespaces = ()
 
 
 class TaskResponse(BaseModel):
@@ -89,16 +91,19 @@ class BatchDetailResponse(BaseModel):
 
 class ModelConfigRequest(BaseModel):
     provider: str
-    model_name: str
+    model_name: str = Field(..., validation_alias="model_name")
     api_key: Optional[str] = None
     base_url: Optional[str] = None
     is_enabled: bool = True
+    
+    class Config:
+        protected_namespaces = ()
 
 
 class ModelConfigResponse(BaseModel):
     id: str
     provider: str
-    model_name: str
+    model_name: str = Field(..., validation_alias="model_name")
     base_url: Optional[str] = None
     is_enabled: bool
     created_at: datetime
@@ -106,6 +111,7 @@ class ModelConfigResponse(BaseModel):
     
     class Config:
         from_attributes = True
+        protected_namespaces = ()
 
 
 class DashboardStats(BaseModel):
@@ -115,4 +121,7 @@ class DashboardStats(BaseModel):
     total_tasks: int
     running_tasks: int
     completed_tasks: int
-    model_stats: Dict[str, Dict[str, Any]] = {}
+    model_stats: Dict[str, Dict[str, Any]] = Field(default={}, validation_alias="model_stats")
+    
+    class Config:
+        protected_namespaces = ()
