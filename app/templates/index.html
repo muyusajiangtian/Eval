@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eval - LLM 多模型评测平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        .header h1 {
+            font-size: 28px;
+            color: #1a1a2e;
+            margin-bottom: 8px;
+        }
+        .header p {
+            color: #6b7280;
+            font-size: 14px;
+        }
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .tab {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+        .tab:hover:not(.active) {
+            background: #e5e7eb;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+        .stat-card .label {
+            font-size: 12px;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+        .stat-card.running .value { color: #f59e0b; }
+        .stat-card.completed .value { color: #10b981; }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        .card h2 {
+            font-size: 18px;
+            color: #1a1a2e;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 6px;
+        }
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+            margin-left: 8px;
+        }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        .task-item {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .task-item .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0;
+            margin-bottom: 12px;
+            box-shadow: none;
+            background: transparent;
+        }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-pending { background: #fef3c7; color: #d97706; }
+        .status-running { background: #dbeafe; color: #2563eb; }
+        .status-completed { background: #d1fae5; color: #059669; }
+        .status-failed { background: #fee2e2; color: #dc2626; }
+        .batch-item {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .batch-item:hover {
+            background: #f3f4f6;
+        }
+        .batch-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .model-card {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 16px;
+        }
+        .model-card h3 {
+            font-size: 14px;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+        .score-bar {
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .score-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #059669);
+            transition: width 0.5s ease;
+        }
+        .live-log {
+            background: #1a1a2e;
+            color: #10b981;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            padding: 16px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .live-log .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .live-log .log-time {
+            color: #6b7280;
+            margin-right: 8px;
+        }
+        .config-section {
+            display: none;
+        }
+        .config-section.active {
+            display: block;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6b7280;
+        }
+        .hidden { display: none !important; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 24px;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { background: #10b981; }
+        .toast.error { background: #ef4444; }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .task-template {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 1px solid #e5e7eb;
+        }
+        .task-template-content {
+            flex: 1;
+        }
+        .task-template-actions {
+            margin-left: 16px;
+        }
+        .add-template-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 16px;
+            border: 2px dashed #d1d5db;
+            border-radius: 8px;
+            background: transparent;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .add-template-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Eval - LLM 多模型评测平台</h1>
+            <p>统一评测多个 LLM 模型的性能表现</p>
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('dashboard')">仪表盘</button>
+                <button class="tab" onclick="switchTab('submit')">提交任务</button>
+                <button class="tab" onclick="switchTab('history')">历史记录</button>
+                <button class="tab" onclick="switchTab('config')">配置</button>
+            </div>
+        </div>
+
+        <div id="dashboard-section" class="config-section active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                <div class="label">总批次数</div>
+                <div class="value" id="total-batches">0</div>
+                </div>
+                <div class="stat-card running">
+                <div class="label">运行中</div>
+                <div class="value" id="running-batches">0</div>
+                </div>
+                <div class="stat-card completed">
+                <div class="label">已完成</div>
+                <div class="value" id="completed-batches">0</div>
+                </div>
+                <div class="stat-card">
+                <div class="label">总任务数</div>
+                <div class="value" id="total-tasks">0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>模型表现</h2>
+                <div class="model-grid" id="model-stats">
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>实时日志</h2>
+                <div class="live-log" id="live-log">
+                <div class="log-entry">
+                    <span class="log-time">[就绪]</span>
+                    <span>等待任务...</span>
+                </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="submit-section" class="config-section">
+            <div class="card">
+                <h2>提交评测任务</h2>
+                
+                <div id="task-templates">
+                </div>
+                
+                <button class="add-template-btn" onclick="addTaskTemplate()">
+                    + 添加评测任务
+                </button>
+
+                <div class="form-row" style="margin-top: 20px;">
+                    <div class="form-group">
+                        <label>选择模型 (按住Ctrl多选</label>
+                        <select id="models-select" multiple style="height: 100px;">
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>评分指标</label>
+                        <div>
+                            <label style="display: flex; align-items: center; margin-bottom: 8px;">
+                                <input type="checkbox" id="metric-exact" checked style="width: auto; margin-right: 8px;">
+                                <span>精确匹配 (exact_match)</span>
+                            </label>
+                            <label style="display: flex; align-items: center;">
+                                <input type="checkbox" id="metric-llm" checked style="width: auto; margin-right: 8px;">
+                                <span>LLM 评判 (llm_judge)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-primary" onclick="submitTasks()">提交评测任务</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>批量 JSON 导入</h2>
+                <div class="form-group">
+                    <label>JSON 格式任务列表</label>
+                    <textarea id="json-input" rows="10" placeholder='{
+  "tasks": [
+    {
+      "prompt": "问题：2+2等于几？",
+      "expected_output": "4",
+      "models": ["openai:gpt-4o-mini"],
+      "metrics": ["exact_match"]
+    }
+  ]
+}'></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="submitJsonTasks()">从 JSON 提交</button>
+            </div>
+        </div>
+
+        <div id="history-section" class="config-section">
+            <div class="card">
+                <h2>评测历史</h2>
+                <div id="batches-list">
+                </div>
+            </div>
+        </div>
+
+        <div id="config-section" class="config-section">
+            <div class="card">
+                <h2>模型配置</h2>
+                <div id="configs-list">
+                </div>
+                <button class="btn btn-primary" style="margin-top: 16px;" onclick="showAddConfigModal()">
+                    + 添加新模型配置
+                </button>
+            </div>
+
+            <div class="card">
+                <h2>全局设置</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>单模型最大并发数</label>
+                        <input type="number" id="max-concurrent" value="5" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>最大重试次数</label>
+                        <input type="number" id="max-retries" value="3" min="1">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>LLM 评判模型 (用于 llm_judge 指标)</label>
+                    <input type="text" id="judge-model" value="gpt-4o-mini">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="config-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>添加模型配置</h2>
+                <button class="modal-close" onclick="closeConfigModal()">&times;</button>
+            </div>
+            <div class="form-group">
+                <label>模型提供商</label>
+                <select id="new-config-provider">
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="ollama">Ollama (本地)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>模型名称</label>
+                <input type="text" id="new-config-model" placeholder="例如: gpt-4o-mini, claude-3-haiku, llama3">
+            </div>
+            <div class="form-group">
+                <label>API Key (可选，如已配置环境变量)</label>
+                <input type="password" id="new-config-apikey" placeholder="sk-...">
+            </div>
+            <div class="form-group">
+                <label>Base URL (可选，用于代理或自建服务)</label>
+                <input type="text" id="new-config-baseurl" placeholder="https://api.openai.com/v1">
+            </div>
+            <div style="margin-top: 20px;">
+                <button class="btn btn-primary" onclick="saveConfig()">保存配置</button>
+                <button class="btn btn-secondary" onclick="closeConfigModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="task-detail-modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2 id="detail-title">任务详情</h2>
+                <button class="modal-close" onclick="closeTaskDetailModal()">&times;</button>
+            </div>
+            <div id="task-detail-content">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let taskTemplateCount = 0;
+
+        async function init() {
+            await loadStats();
+            await loadConfigs();
+            await loadBatches();
+            connectWebSocket();
+            addTaskTemplate();
+        }
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws`;
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                addLog('系统', 'WebSocket 连接已建立');
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+            
+            ws.onclose = () => {
+                addLog('系统', 'WebSocket 连接已关闭，5秒后重连...');
+                setTimeout(connectWebSocket, 5000);
+            };
+            
+            ws.onerror = (error) => {
+                addLog('错误', 'WebSocket 连接错误');
+            };
+        }
+
+        function handleWebSocketMessage(data) {
+            if (data.type === 'task_update') {
+                const statusText = {
+                    'pending': '待处理',
+                    'running': '运行中',
+                    'completed': '已完成',
+                    'failed': '失败'
+                };
+                
+                if (data.error) {
+                    addLog('错误', `任务 ${data.task_id}: ${data.error}`);
+                } else if (data.result) {
+                    addLog('完成', `任务 ${data.task_id} 模型 ${data.model || ''} 完成`);
+                } else if (data.progress) {
+                    addLog('进度', `任务 ${data.task_id}: ${data.progress.completed}/${data.progress.total} 模型`);
+                } else {
+                    addLog('状态', `任务 ${data.task_id}: ${statusText[data.status] || data.status}`);
+                }
+                
+                loadStats();
+            } else if (data.type === 'batch_update') {
+                addLog('批次', `批次 ${data.batch_id}: ${data.completed_tasks}/${data.total_tasks} 任务完成`);
+                loadStats();
+                loadBatches();
+            }
+        }
+
+        function addLog(type, message) {
+            const logEl = document.getElementById('live-log');
+            const time = new Date().toLocaleTimeString();
+            const colors = {
+                '系统': '#6b7280',
+                '错误': '#ef4444',
+                '完成': '#10b981',
+                '进度': '#3b82f6',
+                '状态': '#f59e0b',
+                '批次': '#8b5cf6'
+            };
+            
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">[${time}]</span><span style="color: ${colors[type] || '#fff'}">[${type}]</span> ${message}`;
+            
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/stats');
+                const stats = await response.json();
+                
+                document.getElementById('total-batches').textContent = stats.total_batches;
+                document.getElementById('running-batches').textContent = stats.running_batches;
+                document.getElementById('completed-batches').textContent = stats.completed_batches;
+                document.getElementById('total-tasks').textContent = stats.total_tasks;
+                
+                const modelStatsEl = document.getElementById('model-stats');
+                if (Object.keys(stats.model_stats).length === 0) {
+                    modelStatsEl.innerHTML = '<p style="color: #6b7280;">暂无模型数据</p>';
+                } else {
+                    modelStatsEl.innerHTML = Object.entries(stats.model_stats).map(([model, data]) => `
+                        <div class="model-card">
+                            <h3>${model}</h3>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                <span style="font-size: 12px; color: #6b7280;">完成数: ${data.total_results}</span>
+                                <span style="font-size: 12px; color: #6b7280;">平均分: ${(data.average_score * 100).toFixed(1)}%</span>
+                            </div>
+                            <div class="score-bar">
+                                <div class="score-bar-fill" style="width: ${data.average_score * 100}%"></div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error('加载统计数据失败:', e);
+            }
+        }
+
+        async function loadConfigs() {
+            try {
+                const response = await fetch('/config/models');
+                const configs = await response.json();
+                
+                const configsListEl = document.getElementById('configs-list');
+                const modelsSelectEl = document.getElementById('models-select');
+                
+                if (configs.length === 0) {
+                    configsListEl.innerHTML = '<p style="color: #6b7280;">暂无模型配置，请先添加</p>';
+                } else {
+                    configsListEl.innerHTML = configs.map(config => `
+                        <div class="model-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <h3 style="margin: 0 0 4px 0;">${config.id}</h3>
+                                    <p style="font-size: 12px; color: #6b7280;">
+                                        提供商: ${config.provider} | 
+                                        ${config.base_url ? `地址: ${config.base_url}` : ''}
+                                    </p>
+                                </div>
+                                <button class="btn btn-danger" onclick="deleteConfig('${config.id}')">删除</button>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    modelsSelectEl.innerHTML = configs.map(config => `
+                        <option value="${config.id}">${config.id}</option>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error('加载配置失败:', e);
+            }
+        }
+
+        async function loadBatches() {
+            try {
+                const response = await fetch('/tasks');
+                const batches = await response.json();
+                
+                const batchesListEl = document.getElementById('batches-list');
+                
+                if (batches.length === 0) {
+                    batchesListEl.innerHTML = '<p style="color: #6b7280;">暂无历史记录</p>';
+                } else {
+                    batchesListEl.innerHTML = batches.map(batch => {
+                        const statusClass = `status-${batch.status}`;
+                        const statusText = {
+                            'pending': '待处理',
+                            'running': '运行中',
+                            'completed': '已完成',
+                            'failed': '失败'
+                        };
+                        
+                        return `
+                            <div class="batch-item" onclick="loadBatchDetail('${batch.id}')">
+                                <div class="batch-info">
+                                    <div>
+                                        <div style="font-weight: 600; color: #1a1a2e;">${batch.id}</div>
+                                        <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">
+                                            创建时间: ${new Date(batch.created_at).toLocaleString()} | 
+                                            任务数: ${batch.tasks_count}
+                                            ${batch.completed_at ? ` | 完成时间: ${new Date(batch.completed_at).toLocaleString()}` : ''}
+                                        </div>
+                                    </div>
+                                    <span class="status-badge ${statusClass}">${statusText[batch.status] || batch.status}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            } catch (e) {
+                console.error('加载历史记录失败:', e);
+            }
+        }
+
+        async function loadBatchDetail(batchId) {
+            try {
+                const response = await fetch(`/tasks/batch/${batchId}`);
+                const tasks = await response.json();
+                
+                const modal = document.getElementById('task-detail-modal');
+                const title = document.getElementById('detail-title');
+                const content = document.getElementById('task-detail-content');
+                
+                title.textContent = `批次详情: ${batchId}`;
+                
+                content.innerHTML = tasks.map(task => {
+                    const statusClass = `status-${task.status}`;
+                    const statusText = {
+                        'pending': '待处理',
+                        'running': '运行中',
+                        'completed': '已完成',
+                        'failed': '失败'
+                    };
+                    
+                    let resultsHtml = '';
+                    if (task.results && task.results.length > 0) {
+                        resultsHtml = task.results.map(result => {
+                            const scoresHtml = result.scores.map(score => `
+                                <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #e5e7eb;">
+                                    <span>${score.metric_type}</span>
+                                    <span style="font-weight: 600;">${(score.score * 100).toFixed(1)}%</span>
+                                </div>
+                            `).join('');
+                            
+                            return `
+                                <div style="background: #f9fafb; padding: 12px; border-radius: 8px; margin-bottom: 8px;">
+                                    <div style="font-weight: 600; margin-bottom: 8px;">${result.model_name}</div>
+                                    <div style="font-size: 12px; color: #6b7280; margin-bottom: 8px;">
+                                        延迟: ${result.latency_ms ? result.latency_ms.toFixed(0) : 'N/A'} ms
+                                    </div>
+                                    <div style="background: white; padding: 8px; border-radius: 4px; font-size: 13px; margin-bottom: 8px;">
+                                        <div style="font-weight: 500; margin-bottom: 4px;">生成输出:</div>
+                                        <div>${result.generated_output}</div>
+                                    </div>
+                                    ${scoresHtml}
+                                </div>
+                            `;
+                        }).join('');
+                    }
+                    
+                    return `
+                        <div class="task-item">
+                            <div class="header">
+                                <div style="font-weight: 600;">${task.id}</div>
+                                <span class="status-badge ${statusClass}">${statusText[task.status] || task.status}</span>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <div style="font-weight: 500; font-size: 13px; margin-bottom: 4px;">提示词:</div>
+                                <div style="background: #f3f4f6; padding: 8px; border-radius: 4px; font-size: 13px;">${task.prompt}</div>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <div style="font-weight: 500; font-size: 13px; margin-bottom: 4px;">期望输出:</div>
+                                <div style="background: #f3f4f6; padding: 8px; border-radius: 4px; font-size: 13px;">${task.expected_output}</div>
+                            </div>
+                            ${task.error_message ? `<div style="color: #ef4444; font-size: 13px; margin-bottom: 8px;">错误: ${task.error_message}</div>` : ''}
+                            ${resultsHtml}
+                        </div>
+                    `;
+                }).join('');
+                
+                modal.classList.add('active');
+            } catch (e) {
+                console.error('加载批次详情失败:', e);
+                showToast('加载详情失败', 'error');
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.config-section').forEach(section => section.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(`${tabName}-section`).classList.add('active');
+        }
+
+        function addTaskTemplate() {
+            taskTemplateCount++;
+            const container = document.getElementById('task-templates');
+            const template = document.createElement('div');
+            template.className = 'task-template';
+            template.id = `task-template-${taskTemplateCount}`;
+            template.innerHTML = `
+                <div class="task-template-content">
+                    <div class="form-row">
+                        <div class="form-group" style="margin-bottom: 8px;">
+                        <label>提示词 (Prompt)</label>
+                        <textarea class="task-prompt" rows="3" placeholder="输入你的问题或提示..."></textarea>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 8px;">
+                        <label>期望输出 (Expected Output)</label>
+                        <textarea class="task-expected" rows="3" placeholder="期望的回答..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="task-template-actions">
+                    <button class="btn btn-danger" onclick="removeTaskTemplate(${taskTemplateCount})">×</button>
+                </div>
+            `;
+            container.appendChild(template);
+        }
+
+        function removeTaskTemplate(id) {
+            const element = document.getElementById(`task-template-${id}`);
+            if (element) {
+                element.remove();
+            }
+        }
+
+        async function submitTasks() {
+            const templates = document.querySelectorAll('.task-template');
+            const modelsSelect = document.getElementById('models-select');
+            const selectedModels = Array.from(modelsSelect.selectedOptions).map(opt => opt.value);
+            
+            const metrics = [];
+            if (document.getElementById('metric-exact').checked) metrics.push('exact_match');
+            if (document.getElementById('metric-llm').checked) metrics.push('llm_judge');
+            
+            if (templates.length === 0) {
+                showToast('请至少添加一个任务', 'error');
+                return;
+            }
+            
+            if (selectedModels.length === 0) {
+                showToast('请至少选择一个模型', 'error');
+                return;
+            }
+            
+            if (metrics.length === 0) {
+                showToast('请至少选择一个评分指标', 'error');
+                return;
+            }
+            
+            const tasks = [];
+            templates.forEach(template => {
+                const prompt = template.querySelector('.task-prompt').value.trim();
+                const expected = template.querySelector('.task-expected').value.trim();
+                
+                if (prompt && expected) {
+                    tasks.push({
+                        prompt: prompt,
+                        expected_output: expected,
+                        models: selectedModels,
+                        metrics: metrics
+                    });
+                }
+            });
+            
+            if (tasks.length === 0) {
+                showToast('请填写所有任务的提示词和期望输出', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/tasks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ tasks: tasks })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showToast(`任务已提交，批次ID: ${result.batch_id}`, 'success');
+                    addLog('提交', `已提交 ${tasks.length} 个任务，批次ID: ${result.batch_id}`);
+                    
+                    templates.forEach(template => {
+                        template.querySelector('.task-prompt').value = '';
+                        template.querySelector('.task-expected').value = '';
+                    });
+                    
+                    loadStats();
+                    loadBatches();
+                } else {
+                    showToast(result.detail || '提交失败', 'error');
+                }
+            } catch (e) {
+                showToast('提交失败: ' + e.message, 'error');
+            }
+        }
+
+        async function submitJsonTasks() {
+            const jsonInput = document.getElementById('json-input').value.trim();
+            
+            if (!jsonInput) {
+                showToast('请输入 JSON 内容', 'error');
+                return;
+            }
+            
+            try {
+                const parsed = JSON.parse(jsonInput);
+                
+                const response = await fetch('/tasks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(parsed)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showToast(`任务已提交，批次ID: ${result.batch_id}`, 'success');
+                    addLog('提交', `已从 JSON 提交 ${result.total_tasks} 个任务，批次ID: ${result.batch_id}`);
+                    
+                    loadStats();
+                    loadBatches();
+                } else {
+                    showToast(result.detail || '提交失败', 'error');
+                }
+            } catch (e) {
+                showToast('JSON 解析失败: ' + e.message, 'error');
+            }
+        }
+
+        function showAddConfigModal() {
+            document.getElementById('config-modal').classList.add('active');
+        }
+
+        function closeConfigModal() {
+            document.getElementById('config-modal').classList.remove('active');
+            document.getElementById('new-config-provider').value = 'openai';
+            document.getElementById('new-config-model').value = '';
+            document.getElementById('new-config-apikey').value = '';
+            document.getElementById('new-config-baseurl').value = '';
+        }
+
+        function closeTaskDetailModal() {
+            document.getElementById('task-detail-modal').classList.remove('active');
+        }
+
+        async function saveConfig() {
+            const provider = document.getElementById('new-config-provider').value;
+            const modelName = document.getElementById('new-config-model').value.trim();
+            const apiKey = document.getElementById('new-config-apikey').value.trim();
+            const baseUrl = document.getElementById('new-config-baseurl').value.trim();
+            
+            if (!modelName) {
+                showToast('请输入模型名称', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/config/models', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        provider: provider,
+                        model_name: modelName,
+                        api_key: apiKey || null,
+                        base_url: baseUrl || null,
+                        is_enabled: true
+                    })
+                });
+                
+                if (response.ok) {
+                    showToast('配置保存成功', 'success');
+                    closeConfigModal();
+                    loadConfigs();
+                } else {
+                    const result = await response.json();
+                    showToast(result.detail || '保存失败', 'error');
+                }
+            } catch (e) {
+                showToast('保存失败: ' + e.message, 'error');
+            }
+        }
+
+        async function deleteConfig(configId) {
+            if (!confirm('确定要删除此配置吗？')) return;
+            
+            try {
+                const response = await fetch(`/config/models/${encodeURIComponent(configId)}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    showToast('配置已删除', 'success');
+                    loadConfigs();
+                } else {
+                    const result = await response.json();
+                    showToast(result.detail || '删除失败', 'error');
+                }
+            } catch (e) {
+                showToast('删除失败: ' + e.message, 'error');
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                }
+            });
+        });
+
+        init();
+    </script>
+</body>
+</html>
