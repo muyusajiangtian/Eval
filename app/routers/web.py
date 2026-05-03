@@ -1,20 +1,35 @@
-from fastapi import APIRouter, Request, Depends
+from pathlib import Path
+from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from jinja2 import Environment, FileSystemLoader
 
 from app.database import get_db
 from app.models import EvaluationBatch, EvaluationTask, TaskResult, Score, TaskStatus
 
 router = APIRouter(tags=["web"])
 
-templates = Jinja2Templates(directory="app/templates")
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+TEMPLATE_DIR = BASE_DIR / "app" / "templates"
+
+jinja_env = Environment(
+    loader=FileSystemLoader(str(TEMPLATE_DIR)),
+)
 
 
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    template = jinja_env.get_template("index.html")
+    html_content = template.render(request=request)
+    return HTMLResponse(content=html_content)
+
+
+@router.get("/test-template", response_class=HTMLResponse)
+async def test_template(request: Request):
+    template = jinja_env.get_template("test.html")
+    html_content = template.render(request=request)
+    return HTMLResponse(content=html_content)
 
 
 @router.get("/stats")
