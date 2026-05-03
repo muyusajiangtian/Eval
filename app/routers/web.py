@@ -1,5 +1,5 @@
+from pathlib import Path
 from fastapi import APIRouter, Request, Depends
-from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -9,12 +9,16 @@ from app.models import EvaluationBatch, EvaluationTask, TaskResult, Score, TaskS
 
 router = APIRouter(tags=["web"])
 
-templates = Jinja2Templates(directory="app/templates")
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/")
 async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(
+        name="index.html",
+        context={"request": request}
+    )
 
 
 @router.get("/stats")
